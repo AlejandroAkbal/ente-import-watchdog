@@ -64,7 +64,7 @@ Press `Ctrl-C` to stop the watchdog cleanly once your import finishes.
 
 - macOS with default system utilities (`open`, `pgrep`, `pkill`, `caffeinate`)
 - Python 3.10 or newer
-- Ente Photos desktop app installed at `/Applications/ente.app` as `Ente` (override with `--app-name` and `--app-process-pattern` if different)
+- Ente Photos desktop app installed at `/Applications/ente.app` as `Ente` (pass `--app-name` if the app name differs)
 
 ## Comparison with manual workarounds and alternatives
 
@@ -77,7 +77,7 @@ Press `Ctrl-C` to stop the watchdog cleanly once your import finishes.
 
 ## How recovery works
 
-1. On startup, the watchdog seeks to the end of `~/Library/Logs/ente/ente.log` so older crashes never trigger a false restart. If Ente is not running, it launches `open -a Ente` unless `--no-launch-on-start` is set.
+1. On startup, if `~/Library/Logs/ente/ente.log` exists, the watchdog seeks to the end of the file so existing lines already logged do not trigger a restart on launch. If Ente is not running, it launches `open -a Ente` unless `--no-launch-on-start` is set.
 2. While running, it keeps macOS awake with `caffeinate -dimsu -w <watchdog-pid>` (unless `--no-caffeinate` is set) and polls every `3.0` seconds.
 3. It watches new log output (following inode changes and file truncation across log rotation) for two crash markers:
    - `render-process-gone: crashed`
@@ -93,8 +93,8 @@ Run `python3 ente_import_watchdog.py --help` to inspect all flags. Every default
 | Option | Default | Description |
 | :--- | :--- | :--- |
 | `--app-name` | `Ente` | Application name passed to `open -a`. |
-| `--app-process-pattern` | `/Applications/ente.app` | Pattern passed to `pgrep -f` and `pkill -f` to detect and clear the main app process. |
-| `--app-helper-pattern` | `ente Helper` | Pattern passed to `pkill -f` to clear hung Electron helper processes. |
+| `--app-process-pattern` | `/Applications/ente.app` | Pattern passed to `pgrep -f` and `pkill -f` to detect and clear the main app process (see Known limits before overriding). |
+| `--app-helper-pattern` | `ente Helper` | Pattern passed to `pkill -f` to clear hung Electron helper processes (see Known limits before overriding). |
 | `--ente-log` | `~/Library/Logs/ente/ente.log` | Path to the Ente desktop log file to tail. |
 | `--watchdog-log` | `~/Library/Logs/ente-import-watchdog.log` | Path where watchdog status lines are appended. |
 | `--poll-interval` | `3.0` | Seconds between log and process checks. |
@@ -163,10 +163,10 @@ grep 'render-process-gone' ~/Library/Logs/ente/ente.log | tail
 python3 ente_import_watchdog.py --restart-cooldown 60
 ```
 
-**Ente is installed under a different app name or bundle path.** Pass `--app-name` and `--app-process-pattern` together:
+**Ente is installed under a different app name.** Pass a custom app name:
 
 ```bash
-python3 ente_import_watchdog.py --app-name "Ente Photos" --app-process-pattern "/Applications/Ente Photos.app"
+python3 ente_import_watchdog.py --app-name "Ente Photos"
 ```
 
 ## Known limits
@@ -175,6 +175,7 @@ python3 ente_import_watchdog.py --app-name "Ente Photos" --app-process-pattern "
 - **Silent freezes are not detected.** If Ente stalls without exiting and without logging `render-process-gone: crashed` or `render-process-gone: killed`, the watchdog will not restart it.
 - **Manual quit triggers a relaunch.** If you quit Ente yourself while the watchdog is running, it restarts Ente after `--missing-process-grace` (`15.0` seconds). Stop the watchdog with `Ctrl-C` first.
 - **Exact `ente` executable kill.** During cleanup, the script also runs `pkill <signal> -x ente` in addition to `--app-process-pattern` and `--app-helper-pattern`.
+- **Custom process pattern flags can self-match.** Passing a literal `--app-process-pattern` or `--app-helper-pattern` on the command line puts that string into the watchdog's own argv, so `pgrep -f` and `pkill -f` match the watchdog process itself. Leave both flags at their defaults unless you avoid literal self-matching.
 - **Resume depends on Ente Photos.** The watchdog assumes Ente can resume its own pending upload queue on launch; it cannot recover a corrupt queue or bypass upload errors on specific files.
 
 ## Development
