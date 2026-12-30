@@ -64,7 +64,7 @@ Press `Ctrl-C` to stop the watchdog cleanly once your import finishes.
 
 - macOS with default system utilities (`open`, `pgrep`, `pkill`, `caffeinate`)
 - Python 3.10 or newer
-- Ente Photos desktop app installed at `/Applications/ente.app` as `Ente` (pass `--app-name` if the app name differs)
+- Ente Photos desktop app installed at `/Applications/ente.app` as `Ente` (see Troubleshooting if the app name or bundle path differs)
 
 ## Comparison with manual workarounds and alternatives
 
@@ -163,10 +163,10 @@ grep 'render-process-gone' ~/Library/Logs/ente/ente.log | tail
 python3 ente_import_watchdog.py --restart-cooldown 60
 ```
 
-**Ente is installed under a different app name.** Pass a custom app name:
+**Ente is installed under a different app name or bundle path.** Pass `--app-name` together with a bracketed `--app-process-pattern` (the `[E]` prevents `pgrep -f` and `pkill -f` from matching the watchdog's own command line):
 
 ```bash
-python3 ente_import_watchdog.py --app-name "Ente Photos"
+python3 ente_import_watchdog.py --app-name "Ente Photos" --app-process-pattern "/Applications/[E]nte Photos.app"
 ```
 
 ## Known limits
@@ -175,7 +175,7 @@ python3 ente_import_watchdog.py --app-name "Ente Photos"
 - **Silent freezes are not detected.** If Ente stalls without exiting and without logging `render-process-gone: crashed` or `render-process-gone: killed`, the watchdog will not restart it.
 - **Manual quit triggers a relaunch.** If you quit Ente yourself while the watchdog is running, it restarts Ente after `--missing-process-grace` (`15.0` seconds). Stop the watchdog with `Ctrl-C` first.
 - **Exact `ente` executable kill.** During cleanup, the script also runs `pkill <signal> -x ente` in addition to `--app-process-pattern` and `--app-helper-pattern`.
-- **Custom process pattern flags can self-match.** Passing a literal `--app-process-pattern` or `--app-helper-pattern` on the command line puts that string into the watchdog's own argv, so `pgrep -f` and `pkill -f` match the watchdog process itself. Leave both flags at their defaults unless you avoid literal self-matching.
+- **Custom process pattern flags can self-match.** Passing a literal `--app-process-pattern` or `--app-helper-pattern` on the command line puts that string into the watchdog's own argv, so `pgrep -f` and `pkill -f` match the watchdog process itself. Leave both flags at their defaults, or use a character-class bracket such as `"/Applications/[E]nte Photos.app"` to avoid literal self-matching.
 - **Resume depends on Ente Photos.** The watchdog assumes Ente can resume its own pending upload queue on launch; it cannot recover a corrupt queue or bypass upload errors on specific files.
 
 ## Development
